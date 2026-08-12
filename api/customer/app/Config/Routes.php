@@ -3,23 +3,36 @@
 use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
+
 $routes->get('/', 'Home::index');
 
+// Automatically set prefix: empty string in production, 'api/customer' in development
+$apiPrefix = (ENVIRONMENT === 'production') ? '' : 'api/customer';
 
-$routes->group('api/customer', ['namespace' => 'App\Controllers\CustomerPanel'], function($routes) {
-    
-    $routes->post('login', 'Auth::login', ['filter' => 'cors']); 
-    $routes->post('encrypt', 'Auth::encode'); 
+$routes->group($apiPrefix, [
+    'namespace' => 'App\Controllers\CustomerPanel',
+    'filter'    => 'cors'
+], static function ($routes) {
+
+    // --- Public Authentication & Utilities ---
+    $routes->post('login', 'Auth::login', ['filter' => 'throttle']);
+    $routes->post('encrypt', 'Auth::encode');
     $routes->post('decrypt', 'Auth::decode');
-    $routes->post('contactFormsubmit', 'Api::contactformsubmit'); 
-    $routes->post('addCustomer', 'Api::addCustomer'); 
+
+    // --- Data Listings ---
     $routes->get('jobs', 'Api::getJobopening');
-    $routes->post('quotation_request', 'Api::quotationRequestsubmit'); 
-    
+    $routes->get('training', 'Api::getTraining');
 
-    $routes->group('', ['filter' => 'jwt'], function($routes) {
+    // --- Public Form Submissions ---
+    $routes->post('contactFormsubmit', 'Api::contactformsubmit', ['filter' => 'throttle']);
+    $routes->post('addCustomer', 'Api::addCustomer');
+    $routes->post('quotation_request', 'Api::quotationRequestsubmit');
+    $routes->post('training-request', 'Api::addtrainingrequest');
+    $routes->post('job-request', 'Api::addjobsrequest');
 
-        $routes->post('profile', 'Api::getProfile');
-        
+    // --- Protected Routes (JWT Required) ---
+    $routes->group('', ['filter' => 'jwt'], static function ($routes) {
+        $routes->get('profile', 'Api::getProfile');
     });
+
 });

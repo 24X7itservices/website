@@ -8,6 +8,11 @@ use App\Models\UserModel;
 use App\Models\ContactformModel;
 use App\Models\JobsModel;
 use App\Models\QuotationrequestModel;
+use App\Models\TrainingModel;
+use App\Models\TrainingFormInputModel;
+use App\Models\JobsFormInputModel;
+use App\Libraries\PasswordHash;
+use App\Libraries\SecurityService;
 
 class Api extends BaseController
 {
@@ -101,48 +106,66 @@ class Api extends BaseController
        
     }
 
-    public function addCustomer(){
-
+    public function addCustomer()
+    {
         $userModel = new UserModel();
+        $securityService = new SecurityService();
 
+        // 1. Decrypt incoming request payload
         $json = $this->request->getJSON(true);
         $credentials = decrypt_form_data($json);
+
         if ($credentials === false) {
             return $this->response->setStatusCode(401)->setJSON([
                 'status'  => 401,
                 'message' => 'Security verification failed. Invalid or corrupted payload.'
             ]);
         }
-        
-       $fullName = $credentials['fullName'] ?? null;
-       $email = $credentials['email'] ?? null;
-       $password = $credentials['password'] ?? null;
-       $contact = $credentials['contact'] ?? null;
-       $acceptTerms = $credentials['acceptTerms'] ?? null;
-       $referralCode = $credentials['referralCode'] ?? null;
 
-       $formdatainsert= [
-        'name' => $fullName, 
-        'email' => $email, 
-        'phone' => $contact ,
-        'password' => $password,
-        'role' => "customer",
-        'address' => "",
-        'referral_code' => $referralCode,
-        'terms_and_condition' => $acceptTerms
-       ];
+        // 2. Extract fields
+        $fullName     = $credentials['fullName'] ?? null;
+        $email        = $credentials['email'] ?? null;
+        $password     = $credentials['password'] ?? null;
+        $contact      = $credentials['contact'] ?? null;
+        $acceptTerms  = $credentials['acceptTerms'] ?? null;
+        $referralCode = $credentials['referralCode'] ?? null;
 
-       if ($userModel->insert($formdatainsert)) {
+        // 3. Mandatory field check
+        if (empty($email) || empty($password)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 400,
+                'message' => 'Email and password are required.'
+            ]);
+        }
+
+        // 4. Hash password using Argon2id via SecurityService
+        $hashedPassword = $securityService->getPasswordHash($password);
+
+        // 5. Build insert payload
+        $formDataInsert = [
+            'name'                => $fullName,
+            'email'               => $email,
+            'phone'               => $contact,
+            'password'            => $hashedPassword,
+            'role'                => "client",
+            'address'             => "",
+            'referral_code'       => $referralCode,
+            'terms_and_condition' => $acceptTerms
+        ];
+
+        // 6. Save customer to database
+        if ($userModel->insert($formDataInsert)) {
             return $this->response->setStatusCode(200)->setJSON([
+                'status'  => 200,
                 'message' => 'Customer Added Successfully'
             ]);
         }
 
         // Fallback error if database writing fails
-        return $this->response->setJSON([
-            'status'  => 'error',
+        return $this->response->setStatusCode(500)->setJSON([
+            'status'  => 500,
             'message' => 'Failed to add Customer. Please try again later.'
-        ])->setStatusCode(500);
+        ]);
     }
 
     public function getJobopening(){
@@ -165,6 +188,100 @@ class Api extends BaseController
             'data'   => $this->crypto->encrypt(json_encode($open_job_data))
         ])->setStatusCode(200);
 
+    }
+
+    public function addjobsrequest(){
+        $model = new JobsFormInputModel();
+
+        $json = $this->request->getJSON(true);
+
+        if (!$json) {
+            return $this->fail('Invalid JSON data provided.', 400);
+        }
+
+        // Prepare data matching allowedFields
+        $data = [
+            'job_id'              => $json['job_id'] ?? null,
+            'username'            => $json['username'] ?? null,
+            'user_contact_number' => $json['user_contact_number'] ?? null,
+            'user_email'          => $json['user_email'] ?? null,
+            'job_title'           => $json['job_title'] ?? null,
+            'request_status'      => $json['request_status'] ?? 'Pending',
+        ];
+
+        // Validate required fields
+        if (empty($data['username']) || empty($data['user_contact_number']) || empty($data['user_email'])) {
+            return $this->fail('Username, contact number, and email are required.', 422);
+        }
+
+        // Insert into database
+        if ($model->insert($data)) {
+            return $this->respondCreated([
+                'status'  => true,
+                'message' => 'Training request submitted successfully!',
+                'id'      => $model->getInsertID()
+            ]);
+        }
+
+        return $this->fail('Failed to submit training request.', 500);
+    }
+
+    public function getTraining(){
+
+        $trainingModel = new TrainingModel();
+
+
+        $training_data = $trainingModel->getByStatus(1);
+        $training_count = count($training_data);
+
+        if($training_count == 0){
+            return $this->response->setJSON([
+                'status' => '204',
+                'data'   => ''
+            ])->setStatusCode(204);
+        }
+
+        return $this->response->setJSON([
+            'status' => '200',
+            'data'   => $this->crypto->encrypt(json_encode($training_data))
+        ])->setStatusCode(200);
+
+    }
+
+    public function addtrainingrequest(){
+        $model = new TrainingFormInputModel();
+
+        $json = $this->request->getJSON(true);
+
+        if (!$json) {
+            return $this->fail('Invalid JSON data provided.', 400);
+        }
+
+        // Prepare data matching allowedFields
+        $data = [
+            'training_id'         => $json['training_id'] ?? null,
+            'username'            => $json['username'] ?? null,
+            'user_contact_number' => $json['user_contact_number'] ?? null,
+            'user_email'          => $json['user_email'] ?? null,
+            'training_title'      => $json['training_title'] ?? null,
+            'request_status'      => $json['request_status'] ?? 'Pending',
+        ];
+
+        // Validate required fields
+        if (empty($data['username']) || empty($data['user_contact_number']) || empty($data['user_email'])) {
+            return $this->fail('Username, contact number, and email are required.', 422);
+        }
+
+        // Insert into database
+        if ($model->insert($data)) {
+            return $this->respondCreated([
+                'status'  => true,
+                'message' => 'Training request submitted successfully!',
+                'id'      => $model->getInsertID()
+            ]);
+        }
+
+        return $this->fail('Failed to submit training request.', 500);
     }
 
     public function quotationRequestsubmit(){
