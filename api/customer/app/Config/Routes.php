@@ -29,10 +29,31 @@ $routes->group($apiPrefix, [
     $routes->post('quotation_request', 'Api::quotationRequestsubmit');
     $routes->post('training-request', 'Api::addtrainingrequest');
     $routes->post('job-request', 'Api::addjobsrequest');
+    $routes->post('getQuotation', 'Api::getQuotationDataByEmployee');
+    $routes->post('getBills', 'Api::getCompletedBillsByEmployee');
+    $routes->post('getEngineer', 'Api::getClientProjectsWithEngineers');
+
+    $routes->post('createGrievance', 'Api::createGrievance');
+    $routes->post('getGrievances', 'Api::getGrievances');
+    $routes->post('getGrievanceDetails', 'Api::getGrievanceDetails');
+    $routes->post('replyGrievance', 'Api::replyGrievance');
+
+    $routes->post('createServiceRequest', 'Api::createServiceRequest');
+    $routes->post('getServiceRequests', 'Api::getServiceRequests');
+    $routes->post('getServiceRequestDetails', 'Api::getServiceRequestDetails');
+    $routes->post('addServiceRequestNote', 'Api::addServiceRequestNote');
+    $routes->post('getNotifications', 'Api::getNotifications');
+    $routes->get('streamNotifications', 'Api::streamNotifications');
+    $routes->post('markNotificationAsRead', 'Api::markNotificationAsRead');
+    $routes->post('updateProfile', 'Api::updateProfile');
+    $routes->post('changePassword', 'Api::changePassword');
+    
+    // Profile fetch (supporting both getProfile and profile endpoints)
+    $routes->post('getProfile', 'Api::getUserProfile');
 
     // --- Protected Routes (JWT Required) ---
     $routes->group('', ['filter' => 'jwt'], static function ($routes) {
-        $routes->get('profile', 'Api::getProfile');
+        $routes->match(['GET', 'POST'], 'profile', 'Api::getProfile');
     });
 
 });
