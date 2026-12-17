@@ -1480,4 +1480,34 @@ class Api extends BaseController
             'data'    => $this->crypto->encrypt(json_encode($user))
         ]);
     }
+
+    public function getProjects()
+    {
+        try {
+            $projectModel = new ProjectModel();
+            $projects = $projectModel->getPublicPortfolioProjects(12);
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $projects
+            ], 200);
+        } catch (\Throwable $e) {
+            return $this->failServerError('Unable to fetch projects.');
+        }
+    }
+
+    public function getAllProjects()
+    {
+        try {
+            $projectModel = new ProjectModel();
+            $projects = $projectModel->getPublicPortfolioProjects(null);
+
+            return $this->respond([
+                'status' => true,
+                'data'   => $projects
+            ], 200);
+        } catch (\Throwable $e) {
+            return $this->failServerError('Unable to fetch all projects.');
+        }
+    }
 }

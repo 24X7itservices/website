@@ -47,7 +47,10 @@ $routes->group($apiPrefix, [
     $routes->post('markNotificationAsRead', 'Api::markNotificationAsRead');
     $routes->post('updateProfile', 'Api::updateProfile');
     $routes->post('changePassword', 'Api::changePassword');
-    
+
+    $routes->get('public_projects', 'Api::getProjects');
+    $routes->get('all_public_projects', 'Api::getAllProjects');
+
     // Profile fetch (supporting both getProfile and profile endpoints)
     $routes->post('getProfile', 'Api::getUserProfile');
 
